@@ -932,7 +932,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: "\u0417"
+  m_text: "\u041E"
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 2e498d1c8094910479dc3e1b768306a4, type: 2}
   m_sharedMaterial: {fileID: 2180264, guid: 2e498d1c8094910479dc3e1b768306a4, type: 2}
@@ -7064,6 +7064,10 @@ MonoBehaviour:
   _darkenDuration: 0.4
   _typewriterDelay: 0.1
   _messageHoldDuration: 5
+  _mumbleClips:
+  - {fileID: 8300000, guid: 8b50605818011c8b9bc0c72e168f51f9, type: 3}
+  _minPitch: 0.8
+  _maxPitch: 1
 --- !u!114 &1004781509
 MonoBehaviour:
   m_ObjectHideFlags: 0
