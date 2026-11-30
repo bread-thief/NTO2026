@@ -8,9 +8,11 @@ namespace _Project.Scripts.Gameplay.Readers
     public class InputReader : ScriptableObject, Controls.IPlayerActions
     {
         public event Action MiddlePressed = delegate { };
+        public event Action MiddleReleased = delegate { };
         public event Action PrimaryPressed = delegate { };
         public event Action PrimaryReleased = delegate { };
         public event Action SecondaryPressed = delegate { };
+        public event Action SecondaryReleased = delegate { };
         public event Action<Vector2> PositionAction = delegate { };
         public event Action<Vector2> DeltaAction = delegate { };
 
@@ -42,7 +44,7 @@ namespace _Project.Scripts.Gameplay.Readers
         {
             PositionAction?.Invoke(context.ReadValue<Vector2>());
         }
-        
+
         public void OnDelta(InputAction.CallbackContext context)
         {
             DeltaAction?.Invoke(context.ReadValue<Vector2>());
@@ -66,6 +68,10 @@ namespace _Project.Scripts.Gameplay.Readers
             {
                 SecondaryPressed?.Invoke();
             }
+            else if (context.canceled)
+            {
+                SecondaryReleased?.Invoke();
+            }
         }
 
         public void OnMiddle(InputAction.CallbackContext context)
@@ -73,6 +79,10 @@ namespace _Project.Scripts.Gameplay.Readers
             if (context.performed)
             {
                 MiddlePressed?.Invoke();
+            }
+            else if (context.canceled)
+            {
+                MiddleReleased?.Invoke();
             }
         }
     }

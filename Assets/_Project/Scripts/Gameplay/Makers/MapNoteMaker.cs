@@ -204,8 +204,21 @@ namespace _Project.Scripts.Gameplay.Makers
 
             Ray ray = _mainCamera.ScreenPointToRay(screenPosition);
 
+            if (Physics.Raycast(ray, out RaycastHit anyHit, _maxRaycastDistance))
+            {
+                if (_mapMarkerMaker.IsPinObject(anyHit.collider.transform))
+                {
+                    return;
+                }
+            }
+
             if (Physics.Raycast(ray, out RaycastHit hit, _maxRaycastDistance, _mapLayer, QueryTriggerInteraction.Ignore))
             {
+                if (!_mapMarkerMaker.CanSpawnPinAt(hit.point))
+                {
+                    return;
+                }
+
                 _pendingPinWorldPosition = hit.point;
                 OpenNotePanel();
             }
@@ -246,15 +259,19 @@ namespace _Project.Scripts.Gameplay.Makers
                 return;
             }
 
-            string noteText = $"{_hour:00}:{_minute:00}"; ;
+            string noteText = $"{_hour:00}:{_minute:00}";
 
             if (string.IsNullOrWhiteSpace(noteText))
             {
                 return;
             }
 
-            _mapMarkerMaker.SpawnPin(_pendingPinWorldPosition, _pendingColor);
-            SpawnNote(noteText, _pendingColor);
+            GameObject spawnedPin = _mapMarkerMaker.SpawnPin(_pendingPinWorldPosition, _pendingColor);
+
+            if (spawnedPin != null)
+            {
+                SpawnNote(noteText, _pendingColor);
+            }
 
             CloseNotePanel();
         }
@@ -323,38 +340,29 @@ namespace _Project.Scripts.Gameplay.Makers
             Vector3 worldPosition = boardTransform.TransformPoint(localPosition);
             float randomYaw = Random.Range(_minRotationJitter, _maxRotationJitter);
             Quaternion worldRotation = boardTransform.rotation * Quaternion.Euler(0f, randomYaw, 0f);
-
             GameObject noteInstance = Instantiate(_notePrefab, worldPosition, worldRotation, boardTransform);
-
             SpriteRenderer spriteRenderer = noteInstance.GetComponentInChildren<SpriteRenderer>();
-
             if (spriteRenderer != null)
             {
                 spriteRenderer.color = noteColor;
             }
-
             TMP_Text noteTextComponent = noteInstance.GetComponentInChildren<TMP_Text>();
-
             if (noteTextComponent != null)
             {
                 noteTextComponent.text = noteText;
             }
-
             _spawnedNotes.Add(noteInstance);
             _notesByColor[noteColor] = noteInstance;
         }
-
         private Vector3 GetSlotLocalPosition(int slotIndex)
         {
             Vector3 localCenter = _boardCollider.center;
             Vector3 localHalfSize = _boardCollider.size * 0.5f;
-
             float leftX = localCenter.x - localHalfSize.x + _edgeOffset;
             float rightX = localCenter.x + localHalfSize.x - _edgeOffset;
             float bottomZ = localCenter.z - localHalfSize.z + _edgeOffset;
             float topZ = localCenter.z + localHalfSize.z - _edgeOffset;
             float y = localCenter.y + localHalfSize.y + _noteHeight;
-
             Vector3[] corners = new Vector3[4]
             {
                 new Vector3(leftX, y, bottomZ),
@@ -362,39 +370,31 @@ namespace _Project.Scripts.Gameplay.Makers
                 new Vector3(rightX, y, topZ),
                 new Vector3(leftX, y, topZ)
             };
-
             float[] segmentLengths = new float[4];
             float perimeter = 0f;
-
             for (int index = 0; index < 4; index++)
             {
                 segmentLengths[index] = Vector3.Distance(corners[index], corners[(index + 1) % 4]);
                 perimeter += segmentLengths[index];
             }
-
             if (perimeter <= Mathf.Epsilon)
             {
                 return localCenter;
             }
-
             float targetDistance = (slotIndex * _slotSpacing) % perimeter;
             float accumulatedDistance = 0f;
             Vector3 localPosition = corners[0];
-
             for (int index = 0; index < 4; index++)
             {
                 float segmentLength = segmentLengths[index];
-
                 if (targetDistance <= accumulatedDistance + segmentLength)
                 {
                     float interpolation = (targetDistance - accumulatedDistance) / segmentLength;
                     localPosition = Vector3.Lerp(corners[index], corners[(index + 1) % 4], interpolation);
                     break;
                 }
-
                 accumulatedDistance += segmentLength;
             }
-
             return localPosition;
         }
     }

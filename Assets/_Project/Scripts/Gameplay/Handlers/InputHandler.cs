@@ -11,7 +11,9 @@ namespace _Project.Scripts.Gameplay.Handlers
         public event Action<Vector2> OnPrimaryPressed;
         public event Action<Vector2> OnPrimaryReleased;
         public event Action<Vector2> OnSecondaryPressed;
+        public event Action<Vector2> OnSecondaryReleased;
         public event Action<Vector2> OnMiddlePressed;
+        public event Action<Vector2> OnMiddleReleased;
 
         private Vector2 _pointerScreenPosition;
 
@@ -33,7 +35,9 @@ namespace _Project.Scripts.Gameplay.Handlers
                 _reader.PrimaryPressed += HandlePrimary;
                 _reader.PrimaryReleased += HandlePrimaryRelease;
                 _reader.SecondaryPressed += HandleSecondary;
+                _reader.SecondaryReleased += HandleSecondaryRelease;
                 _reader.MiddlePressed += HandleMiddle;
+                _reader.MiddleReleased += HandleMiddleRelease;
             }
         }
 
@@ -45,7 +49,9 @@ namespace _Project.Scripts.Gameplay.Handlers
                 _reader.PrimaryPressed -= HandlePrimary;
                 _reader.PrimaryReleased -= HandlePrimaryRelease;
                 _reader.SecondaryPressed -= HandleSecondary;
+                _reader.SecondaryReleased -= HandleSecondaryRelease;
                 _reader.MiddlePressed -= HandleMiddle;
+                _reader.MiddleReleased -= HandleMiddleRelease;
             }
         }
 
@@ -69,9 +75,19 @@ namespace _Project.Scripts.Gameplay.Handlers
             OnSecondaryPressed?.Invoke(_pointerScreenPosition);
         }
 
+        private void HandleSecondaryRelease()
+        {
+            OnSecondaryReleased?.Invoke(_pointerScreenPosition);
+        }
+
         private void HandleMiddle()
         {
             OnMiddlePressed?.Invoke(_pointerScreenPosition);
+        }
+
+        private void HandleMiddleRelease()
+        {
+            OnMiddleReleased?.Invoke(_pointerScreenPosition);
         }
     }
 }

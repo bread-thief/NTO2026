@@ -12,6 +12,7 @@ namespace _Project.Scripts.Gameplay.Controllers
         [SerializeField] private Camera _mainCamera;
         [SerializeField] private GameObject _pinPrefab;
         [SerializeField] private Vector3 _spawnOffset = new Vector3(0, 0.5f, 0);
+        [SerializeField] private float _minPinDistance = 0.5f;
         [SerializeField] private LayerMask _mapLayer;
         [SerializeField] private Color[] _stickerColors;
 
@@ -37,6 +38,11 @@ namespace _Project.Scripts.Gameplay.Controllers
                 _inputHandler = FindAnyObjectByType<InputHandler>();
             }
 
+            if (_mainCamera == null)
+            {
+                _mainCamera = Camera.main;
+            }
+
             BuildAvailableColors();
         }
 
@@ -47,7 +53,7 @@ namespace _Project.Scripts.Gameplay.Controllers
                 return;
             }
 
-            _inputHandler.OnPrimaryPressed += HandleMapClick;
+            _inputHandler.OnSecondaryPressed += HandleMapClick;
         }
 
         private void OnDisable()
@@ -57,7 +63,7 @@ namespace _Project.Scripts.Gameplay.Controllers
                 return;
             }
 
-            _inputHandler.OnPrimaryPressed -= HandleMapClick;
+            _inputHandler.OnSecondaryPressed -= HandleMapClick;
         }
 
         private void BuildAvailableColors()
@@ -70,6 +76,33 @@ namespace _Project.Scripts.Gameplay.Controllers
             }
 
             _availableColors.AddRange(_stickerColors);
+        }
+
+        public bool CanSpawnPinAt(Vector3 worldPosition)
+        {
+            float minDistanceSqr = _minPinDistance * _minPinDistance;
+
+            foreach (GameObject pin in _usedColors.Keys)
+            {
+                if (pin == null)
+                {
+                    continue;
+                }
+
+                Vector3 pinBasePosition = pin.transform.position - _spawnOffset;
+
+                if ((pinBasePosition - worldPosition).sqrMagnitude <= minDistanceSqr)
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        }
+
+        public bool IsPinObject(Transform target)
+        {
+            return FindPinRoot(target) != null;
         }
 
         public Color TakeColor()
@@ -110,6 +143,11 @@ namespace _Project.Scripts.Gameplay.Controllers
                 return null;
             }
 
+            if (!CanSpawnPinAt(worldPosition))
+            {
+                return null;
+            }
+
             Vector3 finalPosition = worldPosition + _spawnOffset;
             GameObject pinInstance = Instantiate(_pinPrefab, finalPosition, _pinPrefab.transform.rotation);
 
@@ -138,21 +176,33 @@ namespace _Project.Scripts.Gameplay.Controllers
             }
 
             Ray ray = _mainCamera.ScreenPointToRay(position);
-            RaycastHit hit;
 
-            if (Physics.Raycast(ray, out hit))
+            if (Physics.Raycast(ray, out RaycastHit hit))
             {
-                if (hit.collider.CompareTag(PIN_TAG))
-                {
-                    RemovePin(hit.collider.gameObject);
-                    return;
-                }
+                GameObject targetPin = FindPinRoot(hit.collider.transform);
 
-                if (hit.collider.transform.root.CompareTag(PIN_TAG))
+                if (targetPin != null)
                 {
-                    RemovePin(hit.collider.transform.root.gameObject);
+                    RemovePin(targetPin);
                 }
             }
+        }
+
+        private GameObject FindPinRoot(Transform hitTransform)
+        {
+            Transform current = hitTransform;
+
+            while (current != null)
+            {
+                if (_usedColors.ContainsKey(current.gameObject) || current.CompareTag(PIN_TAG))
+                {
+                    return current.gameObject;
+                }
+
+                current = current.parent;
+            }
+
+            return null;
         }
 
         private void RemovePin(GameObject pinObject)
