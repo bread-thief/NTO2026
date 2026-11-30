@@ -21,4 +21,4 @@ MonoBehaviour:
     <Minute>k__BackingField: 0
   <MaxTrips>k__BackingField: 5
   <DistanceInCells>k__BackingField: 5
-  <OnboardingEnabled>k__BackingField: 1
+  <OnboardingEnabled>k__BackingField: 0

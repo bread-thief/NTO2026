@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
@@ -6,35 +7,27 @@ using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
 using TMPro;
 
-public class SettingsMenu : MonoBehaviour
+public class SettingsLogic : MonoBehaviour
 {
-    public TMP_Dropdown resolutionDropdown;
-    public TMP_Dropdown qualityDropdown;
-    public TMP_Dropdown fpsDropdown;
-    public TMP_Dropdown msaaDropdown;
+    [SerializeField] private TMP_Dropdown _resolutionDropdown;
+    [SerializeField] private TMP_Dropdown _fpsDropdown;
+    [SerializeField] private TMP_Dropdown _msaaDropdown;
 
-    public Slider masterVolumeSlider;
-    public Slider musicVolumeSlider;
-    public Slider sfxVolumeSlider;
-    public Slider renderScaleSlider;
-    public Slider shadowDistanceSlider;
-    public Slider brightnessSlider;
-    public Slider sensitivitySlider;
+    [SerializeField] private Slider _masterVolumeSlider;
+    [SerializeField] private Slider _musicVolumeSlider;
 
-    public Toggle fullscreenToggle;
-    public Toggle vsyncToggle;
+    [SerializeField] private Toggle _fullscreenToggle;
+    [SerializeField] private Toggle _vsyncToggle;
 
-    public AudioMixer audioMixer;
-    public Light directionalLight;
+    [SerializeField] private AudioMixer _audioMixer;
 
-    private Resolution[] resolutions;
-    private readonly int[] fpsLimits = { 30, 60, 120, 144, -1 };
-    private readonly int[] msaaLevels = { 1, 2, 4, 8 };
+    private Resolution[] _resolutions;
+    private readonly int[] _fpsLimits = { 30, 60, 120, 144, -1 };
+    private readonly int[] _msaaLevels = { 1, 2, 4, 8 };
 
     private void Start()
     {
         SetupResolutions();
-        SetupQuality();
         SetupFPS();
         SetupMSAA();
         LoadSettings();
@@ -42,120 +35,115 @@ public class SettingsMenu : MonoBehaviour
 
     private void SetupResolutions()
     {
-        resolutions = Screen.resolutions;
-        resolutionDropdown.ClearOptions();
+        _resolutions = Screen.resolutions;
+        _resolutionDropdown.ClearOptions();
 
         List<string> options = new List<string>();
         int currentResolutionIndex = 0;
 
-        for (int i = 0; i < resolutions.Length; i++)
+        for (int i = 0; i < _resolutions.Length; i++)
         {
-            string option = resolutions[i].width + " x " + resolutions[i].height;
+            string option = _resolutions[i].width + " x " + _resolutions[i].height;
             options.Add(option);
 
-            if (resolutions[i].width == Screen.currentResolution.width &&
-                resolutions[i].height == Screen.currentResolution.height)
+            if (_resolutions[i].width == Screen.currentResolution.width &&
+                _resolutions[i].height == Screen.currentResolution.height)
             {
                 currentResolutionIndex = i;
             }
         }
 
-        resolutionDropdown.AddOptions(options);
-        int savedRes = PlayerPrefs.GetInt("ResolutionIndex", currentResolutionIndex);
-        resolutionDropdown.value = savedRes;
-        resolutionDropdown.RefreshShownValue();
+        _resolutionDropdown.AddOptions(options);
+        int savedRes = PlayerPrefs.HasKey("ResolutionIndex")
+            ? PlayerPrefs.GetInt("ResolutionIndex")
+            : currentResolutionIndex;
+
+        _resolutionDropdown.value = savedRes;
+        _resolutionDropdown.RefreshShownValue();
         SetResolution(savedRes);
-    }
-
-    private void SetupQuality()
-    {
-        qualityDropdown.ClearOptions();
-        qualityDropdown.AddOptions(new List<string>(QualitySettings.names));
-
-        int savedQuality = PlayerPrefs.GetInt("QualityLevel", QualitySettings.GetQualityLevel());
-        qualityDropdown.value = savedQuality;
-        qualityDropdown.RefreshShownValue();
-        SetQuality(savedQuality);
     }
 
     private void SetupFPS()
     {
-        fpsDropdown.ClearOptions();
-        fpsDropdown.AddOptions(new List<string> { "30", "60", "120", "144", "Unlimited" });
+        _fpsDropdown.ClearOptions();
+        _fpsDropdown.AddOptions(new List<string> { "30", "60", "120", "144", "Unlimited" });
 
-        int savedFpsIndex = PlayerPrefs.GetInt("FPSIndex", 4);
-        fpsDropdown.value = savedFpsIndex;
-        fpsDropdown.RefreshShownValue();
+        int currentFpsIndex = Array.IndexOf(_fpsLimits, Application.targetFrameRate);
+        if (currentFpsIndex < 0) currentFpsIndex = 4;
+
+        int savedFpsIndex = PlayerPrefs.HasKey("FPSIndex")
+            ? PlayerPrefs.GetInt("FPSIndex")
+            : currentFpsIndex;
+
+        _fpsDropdown.value = savedFpsIndex;
+        _fpsDropdown.RefreshShownValue();
         SetFPS(savedFpsIndex);
     }
 
     private void SetupMSAA()
     {
-        msaaDropdown.ClearOptions();
-        msaaDropdown.AddOptions(new List<string> { "Off", "2x", "4x", "8x" });
+        _msaaDropdown.ClearOptions();
+        _msaaDropdown.AddOptions(new List<string> { "Off", "2x", "4x", "8x" });
 
-        int savedMsaaIndex = PlayerPrefs.GetInt("MSAAIndex", 0);
-        msaaDropdown.value = savedMsaaIndex;
-        msaaDropdown.RefreshShownValue();
+        int currentMsaa = 1;
+        if (GraphicsSettings.currentRenderPipeline is UniversalRenderPipelineAsset urpAsset)
+        {
+            currentMsaa = urpAsset.msaaSampleCount;
+        }
+        int currentMsaaIndex = Array.IndexOf(_msaaLevels, currentMsaa);
+        if (currentMsaaIndex < 0) currentMsaaIndex = 0;
+
+        int savedMsaaIndex = PlayerPrefs.HasKey("MSAAIndex")
+            ? PlayerPrefs.GetInt("MSAAIndex")
+            : currentMsaaIndex;
+
+        _msaaDropdown.value = savedMsaaIndex;
+        _msaaDropdown.RefreshShownValue();
         SetMSAA(savedMsaaIndex);
     }
 
     private void LoadSettings()
     {
-        float masterVol = PlayerPrefs.GetFloat("MasterVolume", 1f);
-        if (masterVolumeSlider != null) masterVolumeSlider.value = masterVol;
+        float currentMasterVol = AudioListener.volume;
+        if (_audioMixer != null && _audioMixer.GetFloat("MasterVolume", out float masterDb))
+        {
+            currentMasterVol = Mathf.Pow(10f, masterDb / 20f);
+        }
+        float masterVol = PlayerPrefs.HasKey("MasterVolume") ? PlayerPrefs.GetFloat("MasterVolume") : currentMasterVol;
+        if (_masterVolumeSlider != null) _masterVolumeSlider.value = masterVol;
         SetMasterVolume(masterVol);
 
-        float musicVol = PlayerPrefs.GetFloat("MusicVolume", 1f);
-        if (musicVolumeSlider != null) musicVolumeSlider.value = musicVol;
+        float currentMusicVol = 1f;
+        if (_audioMixer != null && _audioMixer.GetFloat("MusicVolume", out float musicDb))
+        {
+            currentMusicVol = Mathf.Pow(10f, musicDb / 20f);
+        }
+        float musicVol = PlayerPrefs.HasKey("MusicVolume") ? PlayerPrefs.GetFloat("MusicVolume") : currentMusicVol;
+        if (_musicVolumeSlider != null) _musicVolumeSlider.value = musicVol;
         SetMusicVolume(musicVol);
 
-        float sfxVol = PlayerPrefs.GetFloat("SFXVolume", 1f);
-        if (sfxVolumeSlider != null) sfxVolumeSlider.value = sfxVol;
-        SetSFXVolume(sfxVol);
-
-        float renderScale = PlayerPrefs.GetFloat("RenderScale", 1f);
-        if (renderScaleSlider != null) renderScaleSlider.value = renderScale;
-        SetRenderScale(renderScale);
-
-        float shadowDist = PlayerPrefs.GetFloat("ShadowDistance", 50f);
-        if (shadowDistanceSlider != null) shadowDistanceSlider.value = shadowDist;
-        SetShadowDistance(shadowDist);
-
-        float brightness = PlayerPrefs.GetFloat("Brightness", 1f);
-        if (brightnessSlider != null) brightnessSlider.value = brightness;
-        SetBrightness(brightness);
-
-        float sensitivity = PlayerPrefs.GetFloat("Sensitivity", 1f);
-        if (sensitivitySlider != null) sensitivitySlider.value = sensitivity;
-        SetSensitivity(sensitivity);
-
-        bool isFullscreen = PlayerPrefs.GetInt("Fullscreen", Screen.fullScreen ? 1 : 0) == 1;
-        if (fullscreenToggle != null) fullscreenToggle.isOn = isFullscreen;
+        bool isFullscreen = PlayerPrefs.HasKey("Fullscreen") ? PlayerPrefs.GetInt("Fullscreen") == 1 : Screen.fullScreen;
+        if (_fullscreenToggle != null) _fullscreenToggle.isOn = isFullscreen;
         SetFullscreen(isFullscreen);
 
-        bool isVsync = PlayerPrefs.GetInt("VSync", QualitySettings.vSyncCount > 0 ? 1 : 0) == 1;
-        if (vsyncToggle != null) vsyncToggle.isOn = isVsync;
+        bool isVsync = PlayerPrefs.HasKey("VSync") ? PlayerPrefs.GetInt("VSync") == 1 : QualitySettings.vSyncCount > 0;
+        if (_vsyncToggle != null) _vsyncToggle.isOn = isVsync;
         SetVSync(isVsync);
+
+        PlayerPrefs.Save();
     }
 
     public void SetResolution(int resolutionIndex)
     {
-        if (resolutions == null || resolutions.Length == 0) return;
-        Resolution resolution = resolutions[resolutionIndex];
+        if (_resolutions == null || _resolutions.Length == 0) return;
+        Resolution resolution = _resolutions[resolutionIndex];
         Screen.SetResolution(resolution.width, resolution.height, Screen.fullScreen);
         PlayerPrefs.SetInt("ResolutionIndex", resolutionIndex);
     }
 
-    public void SetQuality(int qualityIndex)
-    {
-        QualitySettings.SetQualityLevel(qualityIndex);
-        PlayerPrefs.SetInt("QualityLevel", qualityIndex);
-    }
-
     public void SetFPS(int fpsIndex)
     {
-        Application.targetFrameRate = fpsLimits[fpsIndex];
+        Application.targetFrameRate = _fpsLimits[fpsIndex];
         PlayerPrefs.SetInt("FPSIndex", fpsIndex);
     }
 
@@ -163,7 +151,7 @@ public class SettingsMenu : MonoBehaviour
     {
         if (GraphicsSettings.currentRenderPipeline is UniversalRenderPipelineAsset urpAsset)
         {
-            urpAsset.msaaSampleCount = msaaLevels[msaaIndex];
+            urpAsset.msaaSampleCount = _msaaLevels[msaaIndex];
         }
         PlayerPrefs.SetInt("MSAAIndex", msaaIndex);
     }
@@ -171,52 +159,14 @@ public class SettingsMenu : MonoBehaviour
     public void SetMasterVolume(float volume)
     {
         AudioListener.volume = volume;
-        if (audioMixer != null) audioMixer.SetFloat("MasterVolume", Mathf.Log10(Mathf.Max(volume, 0.0001f)) * 20f);
+        if (_audioMixer != null) _audioMixer.SetFloat("MasterVolume", Mathf.Log10(Mathf.Max(volume, 0.0001f)) * 20f);
         PlayerPrefs.SetFloat("MasterVolume", volume);
     }
 
     public void SetMusicVolume(float volume)
     {
-        if (audioMixer != null) audioMixer.SetFloat("MusicVolume", Mathf.Log10(Mathf.Max(volume, 0.0001f)) * 20f);
+        if (_audioMixer != null) _audioMixer.SetFloat("MusicVolume", Mathf.Log10(Mathf.Max(volume, 0.0001f)) * 20f);
         PlayerPrefs.SetFloat("MusicVolume", volume);
-    }
-
-    public void SetSFXVolume(float volume)
-    {
-        if (audioMixer != null) audioMixer.SetFloat("SFXVolume", Mathf.Log10(Mathf.Max(volume, 0.0001f)) * 20f);
-        PlayerPrefs.SetFloat("SFXVolume", volume);
-    }
-
-    public void SetRenderScale(float scale)
-    {
-        if (GraphicsSettings.currentRenderPipeline is UniversalRenderPipelineAsset urpAsset)
-        {
-            urpAsset.renderScale = scale;
-        }
-        PlayerPrefs.SetFloat("RenderScale", scale);
-    }
-
-    public void SetShadowDistance(float distance)
-    {
-        if (GraphicsSettings.currentRenderPipeline is UniversalRenderPipelineAsset urpAsset)
-        {
-            urpAsset.shadowDistance = distance;
-        }
-        PlayerPrefs.SetFloat("ShadowDistance", distance);
-    }
-
-    public void SetBrightness(float intensity)
-    {
-        if (directionalLight != null)
-        {
-            directionalLight.intensity = intensity;
-        }
-        PlayerPrefs.SetFloat("Brightness", intensity);
-    }
-
-    public void SetSensitivity(float sensitivity)
-    {
-        PlayerPrefs.SetFloat("Sensitivity", sensitivity);
     }
 
     public void SetFullscreen(bool isFullscreen)
@@ -239,6 +189,10 @@ public class SettingsMenu : MonoBehaviour
     public void ResetToDefaults()
     {
         PlayerPrefs.DeleteAll();
+        SetupResolutions();
+        SetupFPS();
+        SetupMSAA();
         LoadSettings();
     }
 }
+
