@@ -188,6 +188,13 @@ namespace _Project.Scripts.Meta.UI
 
 			float score = CalculateScore();
 			SpawnStars();
+			if (score >= 4f)
+			{
+				int gamesPlayed = PlayerPrefs.GetInt("GamesPlayedCount", 0) + 1;
+				PlayerPrefs.SetInt("GamesPlayedCount", gamesPlayed);
+				PlayerPrefs.Save();
+				print(score);
+			}
 			yield return AnimateStars(score);
 
 			if (_scoreText != null)
