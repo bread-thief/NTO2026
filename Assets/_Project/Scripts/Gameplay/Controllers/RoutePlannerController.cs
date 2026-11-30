@@ -52,6 +52,7 @@ namespace _Project.Scripts.Gameplay.Controllers
         public int CompletedTrips { get; private set; }
         public bool IsCurrentTargetPointB { get; private set; } = true;
         public bool IsInitialized { get; private set; }
+        public bool IsInputBlocked { get; private set; }
 
         public int MaxTrips => _maxTrips;
         public int RemainingTrips => Mathf.Max(0, _maxTrips - CompletedTrips);
@@ -149,7 +150,19 @@ namespace _Project.Scripts.Gameplay.Controllers
 
             _maxTrips = config.MaxTrips;
         }
-        
+
+        public void SetInputBlocked(bool value)
+        {
+            IsInputBlocked = value;
+
+            if (value)
+            {
+                _isDragging = false;
+            }
+
+            UpdateMarkerVisibility();
+        }
+
         private void SubscribeInitialization()
         {
             if (_generator != null)
@@ -420,6 +433,11 @@ namespace _Project.Scripts.Gameplay.Controllers
 
         private void HandlePrimaryPressed(Vector2 screenPosition)
         {
+            if (IsInputBlocked)
+            {
+                return;
+            }
+
             if (!IsInitialized || IsRouteCompleted || CompletedTrips >= _maxTrips || _isVehicleDriving)
             {
                 return;
@@ -485,6 +503,11 @@ namespace _Project.Scripts.Gameplay.Controllers
 
         private void HandlePrimaryReleased(Vector2 screenPosition)
         {
+            if (IsInputBlocked)
+            {
+                return;
+            }
+
             if (!_isDragging)
             {
                 return;
@@ -496,6 +519,11 @@ namespace _Project.Scripts.Gameplay.Controllers
 
         private void UpdateDraggingPath()
         {
+            if (IsInputBlocked)
+            {
+                return;
+            }
+
             if (_playerInputHandler == null || _generator == null)
             {
                 return;
@@ -625,6 +653,13 @@ namespace _Project.Scripts.Gameplay.Controllers
         {
             if (_pointANode == null || _pointBNode == null)
             {
+                return;
+            }
+
+            if (IsInputBlocked)
+            {
+                _pointANode.SetMarkerActive(false);
+                _pointBNode.SetMarkerActive(false);
                 return;
             }
 

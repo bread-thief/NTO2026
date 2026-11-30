@@ -11,5 +11,6 @@ namespace _Project.Scripts.Gameplay.Configs
         [field: SerializeField] public Controllers.Time ShiftEnd { get; private set; } = new Controllers.Time(17, 0);
         [field: SerializeField, Min(1)] public int MaxTrips { get; private set; } = 5;
         [field: SerializeField, Min(1)] public int DistanceInCells { get; private set; } = 5;
+        [field: SerializeField] public bool OnboardingEnabled { get; private set; } = false;
     }
 }

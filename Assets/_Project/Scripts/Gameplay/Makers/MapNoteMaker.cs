@@ -37,10 +37,21 @@ namespace _Project.Scripts.Gameplay.Makers
         private readonly Dictionary<Color, GameObject> _notesByColor = new Dictionary<Color, GameObject>();
         private readonly List<int> _availableSlotIndices = new List<int>();
         private bool _isAwaitingNote;
+        private bool _isInputBlocked;
         private Vector3 _pendingPinWorldPosition;
         private Color _pendingColor;
         private int _hour = 10;
         private int _minute = 0;
+
+        public void SetInputBlocked(bool value)
+        {
+            _isInputBlocked = value;
+
+            if (value && _isAwaitingNote)
+            {
+                CancelNote();
+            }
+        }
 
         private void Awake()
         {
@@ -171,6 +182,11 @@ namespace _Project.Scripts.Gameplay.Makers
 
         private void HandlePrimaryPressed(Vector2 screenPosition)
         {
+            if (_isInputBlocked)
+            {
+                return;
+            }
+
             if (_isAwaitingNote)
             {
                 return;

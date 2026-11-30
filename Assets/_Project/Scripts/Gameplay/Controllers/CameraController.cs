@@ -1,3 +1,4 @@
+using System;
 using System.Collections;
 using Unity.Cinemachine;
 using UnityEngine;
@@ -15,12 +16,14 @@ namespace _Project.Scripts.Gameplay.Controllers
         [SerializeField] private GameObject _zonesPanel;
         [SerializeField] private int _cameraIDAfterReset;
         public bool CanMove { get; private set; } = true;
-        
+
+        public event Action<int> OnCameraChanged;
+
         private void OnEnable()
         {
             _deliveryShiftController.OnDeliveryCompleted += ResetCameraWithAnimation;
         }
-        
+
         private void OnDisable()
         {
             _deliveryShiftController.OnDeliveryCompleted -= ResetCameraWithAnimation;
@@ -28,33 +31,42 @@ namespace _Project.Scripts.Gameplay.Controllers
 
         private void Update()
         {
-            if (_routePlannerController != null && _routePlannerController.IsDragging || _routePlannerController.IsVehicleDriving || _cinemachineBrain.IsBlending)
+            bool isBusy = _routePlannerController != null
+                && (_routePlannerController.IsDragging || _routePlannerController.IsVehicleDriving);
+
+            CanMove = !isBusy;
+
+            if (_zonesPanel != null)
             {
-                CanMove = false;
-                _zonesPanel.SetActive(false);
-            }
-            else
-            {
-                CanMove = true;
-                _zonesPanel.SetActive(true);
+                _zonesPanel.SetActive(!isBusy);
             }
         }
 
         public void ChangeCamera(int id)
         {
-            if (CanMove && !_cinemachineBrain.IsBlending)
+            if (!CanMove)
             {
-                foreach (Changes changes in _changes)
-                {
-                    changes.Camera.Priority = 0;
-                    changes.CameraButton.interactable = true;
-                }
-
-                _changes[id].Camera.Priority = 1;
-                _changes[id].CameraButton.interactable = false;
+                return;
             }
+
+            if (id < 0 || id >= _changes.Length)
+            {
+                return;
+            }
+
+            for (int index = 0; index < _changes.Length; index++)
+            {
+                _changes[index].Camera.Priority = index == id ? 1 : 0;
+
+                if (_changes[index].CameraButton != null)
+                {
+                    _changes[index].CameraButton.interactable = index != id;
+                }
+            }
+
+            OnCameraChanged?.Invoke(id);
         }
-        
+
         public void ResetCamera() => ChangeCamera(_cameraIDAfterReset);
 
         public void ResetCameraWithAnimation(int i = 0)
@@ -75,11 +87,33 @@ namespace _Project.Scripts.Gameplay.Controllers
             CanMove = value;
         }
 
-        [System.Serializable]
-        public class Changes
+        public void SetAllButtonsInteractable(bool value)
         {
-            [field: SerializeField] public CinemachineCamera Camera { get; private set; }
-            [field: SerializeField] public Button CameraButton { get; private set; }
+            for (int index = 0; index < _changes.Length; index++)
+            {
+                if (_changes[index].CameraButton != null)
+                {
+                    _changes[index].CameraButton.interactable = value;
+                }
+            }
         }
+
+        public void SetOnlyButtonInteractable(int id)
+        {
+            for (int index = 0; index < _changes.Length; index++)
+            {
+                if (_changes[index].CameraButton != null)
+                {
+                    _changes[index].CameraButton.interactable = index == id;
+                }
+            }
+        }
+    }
+
+    [Serializable]
+    public class Changes
+    {
+        [field: SerializeField] public CinemachineCamera Camera { get; private set; }
+        [field: SerializeField] public Button CameraButton { get; private set; }
     }
 }

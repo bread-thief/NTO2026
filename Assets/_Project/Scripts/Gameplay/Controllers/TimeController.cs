@@ -65,9 +65,17 @@ namespace _Project.Scripts.Gameplay.Controllers
             IsShiftEnded = false;
         }
 
-        private void Start()
+        public void ApplyOnboardingPenalty(int minutes)
         {
-            StartShift();
+            if (minutes <= 0)
+            {
+                return;
+            }
+
+            _shiftStart = _shiftStart.AddMinutes(-minutes);
+            _currentTime = new Time(_shiftStart.Hour, _shiftStart.Minute);
+            _accumulatedSeconds = 0f;
+            OnTimeChanged?.Invoke(_currentTime);
         }
 
         private void Update()
@@ -88,6 +96,11 @@ namespace _Project.Scripts.Gameplay.Controllers
 
         public void StartShift()
         {
+            if (IsShiftActive)
+            {
+                return;
+            }
+
             _currentTime = new Time(_shiftStart.Hour, _shiftStart.Minute);
             _accumulatedSeconds = 0f;
             IsShiftActive = true;

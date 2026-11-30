@@ -1,3 +1,4 @@
+using System;
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
@@ -12,6 +13,9 @@ namespace _Project.Scripts.Gameplay.Radio
         [SerializeField] private bool _playOnStart = true;
         [SerializeField] private RadioUI _radioUI;
 
+        public event Action OnMessagePrinted;
+        public event Action OnTypingFinished;
+
         private readonly List<AudioClip> _shuffledPlaylist = new List<AudioClip>();
         private readonly Queue<string> _messageQueue = new Queue<string>();
         private int _currentIndex;
@@ -20,6 +24,24 @@ namespace _Project.Scripts.Gameplay.Radio
         private bool _isShutDown;
 
         public bool IsPlayingMusic { get; private set; }
+
+        private void Awake()
+        {
+            if (_radioUI != null)
+            {
+                _radioUI.OnMessagePrinted += HandleMessagePrinted;
+                _radioUI.OnTypingFinished += HandleTypingFinished;
+            }
+        }
+
+        private void OnDestroy()
+        {
+            if (_radioUI != null)
+            {
+                _radioUI.OnMessagePrinted -= HandleMessagePrinted;
+                _radioUI.OnTypingFinished -= HandleTypingFinished;
+            }
+        }
 
         private void Start()
         {
@@ -42,6 +64,16 @@ namespace _Project.Scripts.Gameplay.Radio
                 IsPlayingMusic = false;
                 NextTrack();
             }
+        }
+
+        private void HandleMessagePrinted()
+        {
+            OnMessagePrinted?.Invoke();
+        }
+
+        private void HandleTypingFinished()
+        {
+            OnTypingFinished?.Invoke();
         }
 
         private void PlayCurrentTrack()
