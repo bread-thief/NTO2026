@@ -193,7 +193,6 @@ namespace _Project.Scripts.Meta.UI
 				int gamesPlayed = PlayerPrefs.GetInt("GamesPlayedCount", 0) + 1;
 				PlayerPrefs.SetInt("GamesPlayedCount", gamesPlayed);
 				PlayerPrefs.Save();
-				print(score);
 			}
 			yield return AnimateStars(score);
 
