@@ -20,6 +20,8 @@ namespace _Project.Scripts.Gameplay.Generators
 
         public event Action OnGenerated;
 
+        public bool IsGenerated { get; private set; }
+
         private CityBlockPreset[,] _spawnedPresets;
         private int[,] _spawnedRotations;
 
@@ -74,6 +76,7 @@ namespace _Project.Scripts.Gameplay.Generators
                 if (TryBuildCityGrid(width, height, out CellPlan[,] grid))
                 {
                     InstantiateGrid(grid, width, height);
+                    IsGenerated = true;
                     OnGenerated?.Invoke();
                     return;
                 }
@@ -83,6 +86,7 @@ namespace _Project.Scripts.Gameplay.Generators
         [ContextMenu("Clear City")]
         public void ClearCity()
         {
+            IsGenerated = false;
             _spawnedPresets = null;
             _spawnedRotations = null;
 

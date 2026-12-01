@@ -19,6 +19,7 @@ namespace _Project.Scripts.Gameplay.Namers
 
         private const float ROAD_WIDTH_RATIO = 0.85f;
         private const float COLLIDER_Y_OFFSET = 0.25f;
+        private const int FALLBACK_SEARCH_RADIUS = 2;
 
         [SerializeField] private CityGenerator _generator;
         [SerializeField] private LayerMask _streetZoneLayer;
@@ -45,45 +46,42 @@ namespace _Project.Scripts.Gameplay.Namers
 
         private void Awake()
         {
-            if (_generator == null)
-            {
-                _generator = GetComponent<CityGenerator>();
-            }
+            ResolveGeneratorReference();
+            SubscribeToGenerator();
         }
 
         private void OnEnable()
         {
-            if (_generator != null)
+            ResolveGeneratorReference();
+            SubscribeToGenerator();
+
+            if (_cellStreetAddresses.Count == 0 && _generator != null && _generator.IsGenerated)
             {
-                _generator.OnGenerated += AssignStreetNames;
+                AssignStreetNames();
             }
         }
 
         private void OnDisable()
         {
-            if (_generator != null)
-            {
-                _generator.OnGenerated -= AssignStreetNames;
-            }
+            UnsubscribeFromGenerator();
+        }
+
+        private void OnDestroy()
+        {
+            UnsubscribeFromGenerator();
         }
 
         private void Start()
         {
-            if (_generator != null)
-            {
-                Vector2Int dimensions = _generator.GetGridDimensions;
-
-                if (dimensions.x > 0 && dimensions.y > 0)
-                {
-                    AssignStreetNames();
-                }
-            }
+            EnsureInitialized();
         }
 
         public void AssignStreetNames()
         {
             ClearSpawnedZones();
             _cellStreetAddresses.Clear();
+
+            ResolveGeneratorReference();
 
             if (_generator == null || _streetNameWords == null || _streetNameWords.Count == 0)
             {
@@ -144,6 +142,8 @@ namespace _Project.Scripts.Gameplay.Namers
 
         public string GetLandmarkNearCell(Vector2Int cell, string excludedAddress)
         {
+            EnsureInitialized();
+
             if (_generator == null || _generator.GetSpawnedPresetAt(cell.x, cell.y) == null)
             {
                 return GetRandomStreetWord();
@@ -218,52 +218,6 @@ namespace _Project.Scripts.Gameplay.Namers
             return GetRandomStreetWord();
         }
 
-        private bool IsAddressHorizontal(string address)
-        {
-            if (string.IsNullOrWhiteSpace(address))
-            {
-                return false;
-            }
-
-            Vector2Int gridDimensions = _generator.GetGridDimensions;
-
-            for (int columnIndex = 0; columnIndex < gridDimensions.x; columnIndex++)
-            {
-                for (int rowIndex = 0; rowIndex < gridDimensions.y; rowIndex++)
-                {
-                    Vector2Int cell = new Vector2Int(columnIndex, rowIndex);
-
-                    if (!_cellStreetAddresses.TryGetValue(cell, out string cellAddress))
-                    {
-                        continue;
-                    }
-
-                    if (cellAddress != address)
-                    {
-                        continue;
-                    }
-
-                    CityBlockPreset preset = _generator.GetSpawnedPresetAt(columnIndex, rowIndex);
-
-                    if (preset == null)
-                    {
-                        continue;
-                    }
-
-                    int rotation = _generator.GetSpawnedRotationAt(columnIndex, rowIndex);
-                    bool hasEast = preset.HasRoad(Direction.East, rotation);
-                    bool hasWest = preset.HasRoad(Direction.West, rotation);
-
-                    if (hasEast || hasWest)
-                    {
-                        return true;
-                    }
-                }
-            }
-
-            return false;
-        }
-
         public string GetRandomStreetWord()
         {
             if (_streetNameWords == null || _streetNameWords.Count == 0)
@@ -316,6 +270,8 @@ namespace _Project.Scripts.Gameplay.Namers
 
         public string GetStreetAddressAtCell(Vector2Int cellCoordinates)
         {
+            EnsureInitialized();
+
             if (_cellStreetAddresses.TryGetValue(cellCoordinates, out string address))
             {
                 return address;
@@ -326,13 +282,150 @@ namespace _Project.Scripts.Gameplay.Namers
 
         public string GetStreetAddressByWorldPosition(Vector3 worldPosition)
         {
+            EnsureInitialized();
+
             if (_generator == null)
             {
                 return string.Empty;
             }
 
             Vector2Int cellCoordinates = _generator.GetCellCoordinatesFromWorldPosition(worldPosition);
-            return GetStreetAddressAtCell(cellCoordinates);
+            string directAddress = GetStreetAddressAtCell(cellCoordinates);
+
+            if (!string.IsNullOrEmpty(directAddress))
+            {
+                return directAddress;
+            }
+
+            Vector2Int gridDimensions = _generator.GetGridDimensions;
+
+            for (int radius = 1; radius <= FALLBACK_SEARCH_RADIUS; radius++)
+            {
+                for (int offsetX = -radius; offsetX <= radius; offsetX++)
+                {
+                    for (int offsetY = -radius; offsetY <= radius; offsetY++)
+                    {
+                        if (Mathf.Abs(offsetX) != radius && Mathf.Abs(offsetY) != radius)
+                        {
+                            continue;
+                        }
+
+                        Vector2Int neighbor = new Vector2Int(cellCoordinates.x + offsetX, cellCoordinates.y + offsetY);
+
+                        if (neighbor.x < 0 || neighbor.x >= gridDimensions.x || neighbor.y < 0 || neighbor.y >= gridDimensions.y)
+                        {
+                            continue;
+                        }
+
+                        CityBlockPreset preset = _generator.GetSpawnedPresetAt(neighbor.x, neighbor.y);
+
+                        if (preset == null || preset.RoadCount == 0)
+                        {
+                            continue;
+                        }
+
+                        string neighborAddress = GetStreetAddressAtCell(neighbor);
+
+                        if (!string.IsNullOrEmpty(neighborAddress))
+                        {
+                            return neighborAddress;
+                        }
+                    }
+                }
+            }
+
+            return string.Empty;
+        }
+
+        private void ResolveGeneratorReference()
+        {
+            if (_generator == null)
+            {
+                _generator = GetComponent<CityGenerator>();
+            }
+
+            if (_generator == null)
+            {
+                _generator = FindAnyObjectByType<CityGenerator>();
+            }
+        }
+
+        private void SubscribeToGenerator()
+        {
+            if (_generator != null)
+            {
+                _generator.OnGenerated -= AssignStreetNames;
+                _generator.OnGenerated += AssignStreetNames;
+            }
+        }
+
+        private void UnsubscribeFromGenerator()
+        {
+            if (_generator != null)
+            {
+                _generator.OnGenerated -= AssignStreetNames;
+            }
+        }
+
+        private void EnsureInitialized()
+        {
+            if (_cellStreetAddresses.Count > 0)
+            {
+                return;
+            }
+
+            ResolveGeneratorReference();
+
+            if (_generator != null && _generator.IsGenerated)
+            {
+                AssignStreetNames();
+            }
+        }
+
+        private bool IsAddressHorizontal(string address)
+        {
+            if (string.IsNullOrWhiteSpace(address) || _generator == null)
+            {
+                return false;
+            }
+
+            Vector2Int gridDimensions = _generator.GetGridDimensions;
+
+            for (int columnIndex = 0; columnIndex < gridDimensions.x; columnIndex++)
+            {
+                for (int rowIndex = 0; rowIndex < gridDimensions.y; rowIndex++)
+                {
+                    Vector2Int cell = new Vector2Int(columnIndex, rowIndex);
+
+                    if (!_cellStreetAddresses.TryGetValue(cell, out string cellAddress))
+                    {
+                        continue;
+                    }
+
+                    if (cellAddress != address)
+                    {
+                        continue;
+                    }
+
+                    CityBlockPreset preset = _generator.GetSpawnedPresetAt(columnIndex, rowIndex);
+
+                    if (preset == null)
+                    {
+                        continue;
+                    }
+
+                    int rotation = _generator.GetSpawnedRotationAt(columnIndex, rowIndex);
+                    bool hasEast = preset.HasRoad(Direction.East, rotation);
+                    bool hasWest = preset.HasRoad(Direction.West, rotation);
+
+                    if (hasEast || hasWest)
+                    {
+                        return true;
+                    }
+                }
+            }
+
+            return false;
         }
 
         private List<StreetSegment> BuildAllStreetSegments(int width, int height)

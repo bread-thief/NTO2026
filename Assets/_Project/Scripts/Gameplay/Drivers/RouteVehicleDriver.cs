@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using DG.Tweening;
 using UnityEngine;
 using UnityEngine.AI;
 
@@ -21,6 +22,9 @@ namespace _Project.Scripts.Gameplay.Drivers
         [SerializeField] private float _vehicleAngularSpeed = 360f;
         [SerializeField] private float _vehicleAcceleration = 20f;
         [SerializeField] private float _vehicleSpeed = 1.5f;
+        [SerializeField] private Transform _visualModel;
+        [SerializeField] private Vector3 _drivePulseScale = new Vector3(1.08f, 0.94f, 1.08f);
+        [SerializeField] private float _drivePulseDuration = 0.18f;
 
         public event Action OnDestinationReached;
         public event Action<int> OnWaypointReached;
@@ -50,6 +54,8 @@ namespace _Project.Scripts.Gameplay.Drivers
         private Vector3 _lastPosition;
         private float _baseSpeed;
         private Vector3 _segmentStartPosition;
+        private Vector3 _initialVisualScale;
+        private Tween _driveTween;
 
         private void Awake()
         {
@@ -58,10 +64,21 @@ namespace _Project.Scripts.Gameplay.Drivers
                 _vehicleAgent = GetComponent<NavMeshAgent>();
             }
 
+            if (_visualModel == null)
+            {
+                _visualModel = transform;
+            }
+
+            _initialVisualScale = _visualModel.localScale;
             _baseSpeed = _vehicleSpeed;
             _lastPosition = transform.position;
             ConfigureRoadOnlyAreaMask();
             ConfigureStrictPathing();
+        }
+
+        private void OnDestroy()
+        {
+            _driveTween?.Kill();
         }
 
         private void Update()
@@ -98,6 +115,38 @@ namespace _Project.Scripts.Gameplay.Drivers
             {
                 transform.position = new Vector3(currentTarget.x, transform.position.y, currentTarget.z);
                 AdvanceToNextWaypoint();
+            }
+        }
+
+        private void StartDriveAnimation()
+        {
+            if (_visualModel == null)
+            {
+                return;
+            }
+
+            _driveTween?.Kill();
+            _visualModel.localScale = _initialVisualScale;
+
+            Vector3 targetScale = Vector3.Scale(_initialVisualScale, _drivePulseScale);
+
+            _driveTween = _visualModel
+                .DOScale(targetScale, _drivePulseDuration)
+                .SetEase(Ease.InOutSine)
+                .SetLoops(-1, LoopType.Yoyo)
+                .SetLink(gameObject);
+        }
+
+        private void StopDriveAnimation()
+        {
+            _driveTween?.Kill();
+            _driveTween = null;
+
+            if (_visualModel != null)
+            {
+                _visualModel.DOScale(_initialVisualScale, _drivePulseDuration * 0.5f)
+                    .SetEase(Ease.OutQuad)
+                    .SetLink(gameObject);
             }
         }
 
@@ -204,6 +253,8 @@ namespace _Project.Scripts.Gameplay.Drivers
             _vehicleAgent.speed = _baseSpeed;
             _vehicleAgent.isStopped = false;
             _vehicleAgent.SetDestination(_activeWaypoints[_currentWaypointIndex]);
+
+            StartDriveAnimation();
         }
 
         public void StopAndReset()
@@ -212,6 +263,7 @@ namespace _Project.Scripts.Gameplay.Drivers
             _activeWaypoints.Clear();
             _currentWaypointIndex = 0;
             _stuckTimer = 0f;
+            StopDriveAnimation();
 
             if (_vehicleAgent == null)
             {
@@ -236,6 +288,7 @@ namespace _Project.Scripts.Gameplay.Drivers
             _activeWaypoints.Clear();
             _currentWaypointIndex = 0;
             _stuckTimer = 0f;
+            StopDriveAnimation();
 
             if (_vehicleAgent == null)
             {
@@ -352,6 +405,7 @@ namespace _Project.Scripts.Gameplay.Drivers
             {
                 _isDriving = false;
                 _stuckTimer = 0f;
+                StopDriveAnimation();
 
                 if (_vehicleAgent != null && _vehicleAgent.isActiveAndEnabled && _vehicleAgent.isOnNavMesh)
                 {

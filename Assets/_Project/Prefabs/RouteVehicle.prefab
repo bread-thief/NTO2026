@@ -55,6 +55,9 @@ MonoBehaviour:
   _vehicleAngularSpeed: 360
   _vehicleAcceleration: 20
   _vehicleSpeed: 1.5
+  _visualModel: {fileID: 0}
+  _drivePulseScale: {x: 1.08, y: 0.94, z: 1.08}
+  _drivePulseDuration: 0.18
 --- !u!195 &4038660830766366649
 NavMeshAgent:
   m_ObjectHideFlags: 0

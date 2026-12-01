@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using _Project.Scripts.Gameplay.Handlers;
+using DG.Tweening;
 using UnityEngine;
 
 namespace _Project.Scripts.Gameplay.Controllers
@@ -15,9 +16,17 @@ namespace _Project.Scripts.Gameplay.Controllers
         [SerializeField] private float _minPinDistance = 0.5f;
         [SerializeField] private LayerMask _mapLayer;
         [SerializeField] private Color[] _stickerColors;
+        [SerializeField] private float _pinInsertDistance = 0.5f;
+        [SerializeField] private float _insertDuration = 0.16f;
+        [SerializeField] private float _maxTiltAngle = 8f;
+        [SerializeField] private Vector3 _impactPunchStrength = new Vector3(-0.2f, 0.15f, 0.15f);
+        [SerializeField] private float _punchDuration = 0.2f;
+        [SerializeField] private float _pullOutDistance = 0.4f;
+        [SerializeField] private float _removeDuration = 0.18f;
 
         private readonly List<Color> _availableColors = new List<Color>();
         private readonly Dictionary<GameObject, Color> _usedColors = new Dictionary<GameObject, Color>();
+        private readonly Dictionary<GameObject, Vector3> _pinBasePositions = new Dictionary<GameObject, Vector3>();
         private bool _canSpawnPin = true;
 
         public int MaxPinCount => _stickerColors != null ? _stickerColors.Length : 0;
@@ -82,16 +91,14 @@ namespace _Project.Scripts.Gameplay.Controllers
         {
             float minDistanceSqr = _minPinDistance * _minPinDistance;
 
-            foreach (GameObject pin in _usedColors.Keys)
+            foreach (var kvp in _pinBasePositions)
             {
-                if (pin == null)
+                if (kvp.Key == null)
                 {
                     continue;
                 }
 
-                Vector3 pinBasePosition = pin.transform.position - _spawnOffset;
-
-                if ((pinBasePosition - worldPosition).sqrMagnitude <= minDistanceSqr)
+                if ((kvp.Value - worldPosition).sqrMagnitude <= minDistanceSqr)
                 {
                     return false;
                 }
@@ -149,7 +156,18 @@ namespace _Project.Scripts.Gameplay.Controllers
             }
 
             Vector3 finalPosition = worldPosition + _spawnOffset;
-            GameObject pinInstance = Instantiate(_pinPrefab, finalPosition, _pinPrefab.transform.rotation);
+
+            Quaternion randomTilt = Quaternion.Euler(
+                Random.Range(0f, 360f),
+                Random.Range(-_maxTiltAngle, _maxTiltAngle),
+                Random.Range(-_maxTiltAngle, _maxTiltAngle)
+            );
+            Quaternion finalRotation = _pinPrefab.transform.rotation * randomTilt;
+
+            Vector3 startPosition = finalPosition + (finalRotation * Vector3.right) * _pinInsertDistance;
+
+            GameObject pinInstance = Instantiate(_pinPrefab, startPosition, finalRotation);
+            Transform pinTransform = pinInstance.transform;
 
             MeshRenderer meshRenderer = pinInstance.GetComponentInChildren<MeshRenderer>();
 
@@ -159,6 +177,12 @@ namespace _Project.Scripts.Gameplay.Controllers
             }
 
             _usedColors[pinInstance] = pinColor;
+            _pinBasePositions[pinInstance] = worldPosition;
+
+            DOTween.Sequence()
+                .Append(pinTransform.DOMove(finalPosition, _insertDuration).SetEase(Ease.InQuad))
+                .Append(pinTransform.DOPunchScale(_impactPunchStrength, _punchDuration, vibrato: 10, elasticity: 0.8f))
+                .SetLink(pinInstance);
 
             return pinInstance;
         }
@@ -215,11 +239,25 @@ namespace _Project.Scripts.Gameplay.Controllers
             if (_usedColors.TryGetValue(pinObject, out Color pinColor))
             {
                 _usedColors.Remove(pinObject);
+                _pinBasePositions.Remove(pinObject);
                 ReturnColor(pinColor);
                 OnPinRemoved?.Invoke(pinColor);
             }
+            else
+            {
+                return;
+            }
 
-            Destroy(pinObject);
+            Transform pinTransform = pinObject.transform;
+            pinTransform.DOKill();
+
+            Vector3 pullTarget = pinTransform.position + (pinTransform.rotation * Vector3.right) * _pullOutDistance;
+
+            DOTween.Sequence()
+                .Append(pinTransform.DOMove(pullTarget, _removeDuration).SetEase(Ease.OutQuad))
+                .Join(pinTransform.DOScale(Vector3.zero, _removeDuration).SetEase(Ease.InBack))
+                .SetLink(pinObject)
+                .OnComplete(() => Destroy(pinObject));
         }
 
         private bool Approximately(Color first, Color second)
