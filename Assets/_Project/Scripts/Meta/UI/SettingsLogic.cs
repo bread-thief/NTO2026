@@ -107,10 +107,10 @@ namespace _Project.Scripts.Meta.UI
         private void LoadSettings()
         {
             float currentMasterVol = AudioListener.volume;
-            if (_audioMixer != null && _audioMixer.GetFloat("MasterVolume", out float masterDb))
+            /*if (_audioMixer != null && _audioMixer.GetFloat("MasterVolume", out float masterDb))
             {
                 currentMasterVol = Mathf.Pow(10f, masterDb / 20f);
-            }
+            }*/
             float masterVol = PlayerPrefs.HasKey("MasterVolume") ? PlayerPrefs.GetFloat("MasterVolume") : currentMasterVol;
             if (_masterVolumeSlider != null) _masterVolumeSlider.value = masterVol;
             SetMasterVolume(masterVol);
@@ -161,7 +161,7 @@ namespace _Project.Scripts.Meta.UI
         public void SetMasterVolume(float volume)
         {
             AudioListener.volume = volume;
-            if (_audioMixer != null) _audioMixer.SetFloat("MasterVolume", Mathf.Log10(Mathf.Max(volume, 0.0001f)) * 20f);
+            //if (_audioMixer != null) _audioMixer.SetFloat("MasterVolume", Mathf.Log10(Mathf.Max(volume, 0.0001f)) * 20f);
             PlayerPrefs.SetFloat("MasterVolume", volume);
         }
 
