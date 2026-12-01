@@ -143,6 +143,28 @@ namespace _Project.Scripts.Gameplay.Radio
                 _messageRoutine = StartCoroutine(ProcessMessageQueue());
             }
         }
+        
+        public void ClearMessages()
+        {
+            _messageQueue.Clear();
+
+            if (_messageRoutine != null)
+            {
+                StopCoroutine(_messageRoutine);
+                _messageRoutine = null;
+            }
+
+            if (_radioUI != null)
+            {
+                _radioUI.ForceHide();
+            }
+
+            if (!_isShutDown && _audioSource != null && _audioSource.clip != null && !_audioSource.isPlaying)
+            {
+                _audioSource.UnPause();
+                IsPlayingMusic = true;
+            }
+        }
 
         public void ShutDownRadio()
         {

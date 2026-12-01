@@ -42,38 +42,20 @@ namespace _Project.Scripts.Gameplay.Onboarding
 		public event Action OnCompleted;
 
 		private Coroutine _routine;
+		private bool _isCompleted;
+
+		private Action _activeTypingHandler;
+		private Action _activeMessageHandler;
+		private Action<int> _activeCameraHandler;
 
 		private void Awake()
 		{
-			if (_timeController == null)
-			{
-				_timeController = FindAnyObjectByType<TimeController>();
-			}
-
-			if (_cameraController == null)
-			{
-				_cameraController = FindAnyObjectByType<CameraController>();
-			}
-
-			if (_routePlannerController == null)
-			{
-				_routePlannerController = FindAnyObjectByType<RoutePlannerController>();
-			}
-
-			if (_mapMarkerMaker == null)
-			{
-				_mapMarkerMaker = FindAnyObjectByType<MapMarkerMaker>();
-			}
-
-			if (_mapNoteMaker == null)
-			{
-				_mapNoteMaker = FindAnyObjectByType<MapNoteMaker>();
-			}
-
-			if (_radio == null)
-			{
-				_radio = FindAnyObjectByType<Radio.Radio>();
-			}
+			if (_timeController == null) _timeController = FindAnyObjectByType<TimeController>();
+			if (_cameraController == null) _cameraController = FindAnyObjectByType<CameraController>();
+			if (_routePlannerController == null) _routePlannerController = FindAnyObjectByType<RoutePlannerController>();
+			if (_mapMarkerMaker == null) _mapMarkerMaker = FindAnyObjectByType<MapMarkerMaker>();
+			if (_mapNoteMaker == null) _mapNoteMaker = FindAnyObjectByType<MapNoteMaker>();
+			if (_radio == null) _radio = FindAnyObjectByType<Radio.Radio>();
 		}
 
 		private void Start()
@@ -95,9 +77,83 @@ namespace _Project.Scripts.Gameplay.Onboarding
 
 		private void OnDestroy()
 		{
+			CleanupSubscriptions();
+
 			if (_routine != null)
 			{
 				StopCoroutine(_routine);
+			}
+		}
+
+		public void Stop()
+		{
+			if (_isCompleted)
+			{
+				return;
+			}
+
+			if (_routine != null)
+			{
+				StopCoroutine(_routine);
+				_routine = null;
+			}
+
+			CleanupSubscriptions();
+
+			if (_radio != null)
+			{
+				_radio.ClearMessages();
+			}
+
+			if (_cameraController != null)
+			{
+				_cameraController.SetAllButtonsInteractable(true);
+				StartCoroutine(_cameraController.ResetCameraWithAnimationRoutine());
+			}
+
+			FinishOnboarding();
+		}
+
+		private void FinishOnboarding()
+		{
+			if (_isCompleted)
+			{
+				return;
+			}
+
+			_isCompleted = true;
+			_routine = null;
+
+			if (_cameraController != null)
+			{
+				_cameraController.SetAllButtonsInteractable(true);
+			}
+
+			SetWorldInputBlocked(false);
+			OnCompleted?.Invoke();
+		}
+
+		private void CleanupSubscriptions()
+		{
+			if (_radio != null)
+			{
+				if (_activeTypingHandler != null)
+				{
+					_radio.OnTypingFinished -= _activeTypingHandler;
+					_activeTypingHandler = null;
+				}
+
+				if (_activeMessageHandler != null)
+				{
+					_radio.OnMessagePrinted -= _activeMessageHandler;
+					_activeMessageHandler = null;
+				}
+			}
+
+			if (_cameraController != null && _activeCameraHandler != null)
+			{
+				_cameraController.OnCameraChanged -= _activeCameraHandler;
+				_activeCameraHandler = null;
 			}
 		}
 
@@ -127,7 +183,7 @@ namespace _Project.Scripts.Gameplay.Onboarding
 				{
 					OnboardingStep step = _steps[index];
 
-					if (step == null || string.IsNullOrWhiteSpace(step.Text) && step.Action == OnboardingAction.None)
+					if (step == null || (string.IsNullOrWhiteSpace(step.Text) && step.Action == OnboardingAction.None))
 					{
 						continue;
 					}
@@ -140,11 +196,11 @@ namespace _Project.Scripts.Gameplay.Onboarding
 					bool typingDone = false;
 					bool messageDone = false;
 
-					Action typingHandler = () => typingDone = true;
-					Action messageHandler = () => messageDone = true;
+					_activeTypingHandler = () => typingDone = true;
+					_activeMessageHandler = () => messageDone = true;
 
-					_radio.OnTypingFinished += typingHandler;
-					_radio.OnMessagePrinted += messageHandler;
+					_radio.OnTypingFinished += _activeTypingHandler;
+					_radio.OnMessagePrinted += _activeMessageHandler;
 					_radio.SendMessageByRadio(step.Text);
 
 					if (step.Action == OnboardingAction.Camera)
@@ -154,7 +210,8 @@ namespace _Project.Scripts.Gameplay.Onboarding
 							yield return null;
 						}
 
-						_radio.OnTypingFinished -= typingHandler;
+						_radio.OnTypingFinished -= _activeTypingHandler;
+						_activeTypingHandler = null;
 
 						if (_cameraController != null)
 						{
@@ -176,23 +233,18 @@ namespace _Project.Scripts.Gameplay.Onboarding
 						yield return null;
 					}
 
-					_radio.OnMessagePrinted -= messageHandler;
+					_radio.OnMessagePrinted -= _activeMessageHandler;
+					_activeMessageHandler = null;
 
-					if (step.Action != OnboardingAction.Camera)
+					if (_activeTypingHandler != null)
 					{
-						_radio.OnTypingFinished -= typingHandler;
+						_radio.OnTypingFinished -= _activeTypingHandler;
+						_activeTypingHandler = null;
 					}
 				}
 			}
 
-			if (_cameraController != null)
-			{
-				_cameraController.SetAllButtonsInteractable(true);
-			}
-
-			SetWorldInputBlocked(false);
-
-			OnCompleted?.Invoke();
+			FinishOnboarding();
 		}
 
 		private IEnumerator WaitForCamera(int targetCameraId)
@@ -204,7 +256,7 @@ namespace _Project.Scripts.Gameplay.Onboarding
 
 			bool reached = false;
 
-			Action<int> handler = id =>
+			_activeCameraHandler = id =>
 			{
 				if (id == targetCameraId)
 				{
@@ -212,14 +264,15 @@ namespace _Project.Scripts.Gameplay.Onboarding
 				}
 			};
 
-			_cameraController.OnCameraChanged += handler;
+			_cameraController.OnCameraChanged += _activeCameraHandler;
 
 			while (!reached)
 			{
 				yield return null;
 			}
 
-			_cameraController.OnCameraChanged -= handler;
+			_cameraController.OnCameraChanged -= _activeCameraHandler;
+			_activeCameraHandler = null;
 		}
 
 		private IEnumerator ResetCameraRoutine()
