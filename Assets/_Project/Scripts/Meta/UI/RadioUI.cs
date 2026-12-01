@@ -37,7 +37,11 @@ namespace _Project.Scripts.Gameplay.Radio
             for (int i = 1; i <= text.Length; i++)
             {
                 _textMeshProUGUI.maxVisibleCharacters = i;
-                PlayRandomMumble();
+                if (i % 2 == 0 && (text[i - 1] != ' ' || text[i - 1] != '.'|| text[i - 1] != ','))
+                {
+                    PlayRandomMumble();
+                }
+
                 yield return new WaitForSeconds(_typewriterDelay);
             }
 
