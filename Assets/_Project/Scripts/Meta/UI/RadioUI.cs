@@ -32,12 +32,12 @@ namespace _Project.Scripts.Gameplay.Radio
             _textMeshProUGUI.text = text;
             _textMeshProUGUI.maxVisibleCharacters = 0;
 
-            yield return new WaitForSecondsRealtime(_darkenDuration);
+            yield return new WaitForSeconds(_darkenDuration);
 
             for (int i = 1; i <= text.Length; i++)
             {
                 _textMeshProUGUI.maxVisibleCharacters = i;
-                if (i % 2 == 0 && (text[i - 1] != ' ' || text[i - 1] != '.'|| text[i - 1] != ','))
+                if (text[i - 1] != ' ' && text[i - 1] != '.' && text[i - 1] != ',')
                 {
                     PlayRandomMumble();
                 }
